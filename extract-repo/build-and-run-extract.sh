@@ -53,6 +53,7 @@ else
         --restart unless-stopped \
         --network ${APP_NETWORK_PROD} \
         --network ${DB_NETWORK} \
+        --add-host=host.docker.internal:host-gateway \
         --env DB_HOST=database-mysql \
         --env DB_PORT=3306 \
         --env DB_USERNAME=s407test \

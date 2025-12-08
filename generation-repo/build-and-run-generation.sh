@@ -43,6 +43,7 @@ if [ -f .env ]; then
         --restart unless-stopped \
         --network ${APP_NETWORK_PROD} \
         --network ${DB_NETWORK} \
+        --add-host=host.docker.internal:host-gateway \
         --env-file .env \
         "${TAG}"
 else
@@ -52,6 +53,7 @@ else
         --restart unless-stopped \
         --network ${APP_NETWORK_PROD} \
         --network ${DB_NETWORK} \
+        --add-host=host.docker.internal:host-gateway \
         --env MONGO_HOST=database-mongodb \
         --env MONGO_PORT=27017 \
         --env MONGO_DATABASE=hebees \
