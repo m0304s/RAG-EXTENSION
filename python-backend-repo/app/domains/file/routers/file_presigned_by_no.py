@@ -18,7 +18,7 @@ async def generate_presigned_url_by_file_no(
     http_request: Request,
     session: AsyncSession = Depends(get_db),
     days: int = Query(7, ge=1, le=7, description="만료 일수(1~7일)"),
-    inline: bool = Query(False, description="표시 방식(true=inline, false=download). 기본값: download"),
+    inline: bool = Query(True, description="표시 방식(true=inline, false=download). 기본값: inline"),
     contentType: str | None = Query(None, description="응답 Content-Type 강제 지정"),
     versionId: str | None = Query(None, description="특정 버전 ID"),
 ):

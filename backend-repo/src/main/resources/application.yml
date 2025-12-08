@@ -28,13 +28,9 @@ spring:
 cors:
   allowed-origins:
     - "http://localhost:5173"
-    - "https://dev.ragextension.shop"
-    - "https://www.ragextension.shop"
-    - "https://dev-spring.ragextension.shop"
-    - "https://spring.ragextension.shop"
-    - "http://localhost:7700"
+    - "https://ragextension.apik.co.kr"
+    - "https://spring-ragextension.apik.co.kr"
     - "https://starlits.beta9.kr"
-    - "https://k13s407.p.ssafy.io"
 
 springdoc:
   swagger-ui:

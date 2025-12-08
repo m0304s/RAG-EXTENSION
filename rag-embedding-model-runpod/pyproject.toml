@@ -1,28 +1,55 @@
 [project]
-name = "rag-extractor-deploy"
-version = "1.0.0"
-description = "RAG Extractor API"
-requires-python = ">=3.9"
+name = "rag-embedding-model-runpod"
+version = "0.1.0"
+description = "RAG Embedding Model - Text and Image Embedding Service"
+requires-python = ">=3.11"
 dependencies = [
-    "fastapi>=0.104.1",
-    "uvicorn[standard]>=0.24.0",
-    "pydantic>=2.5.0",
-    "pydantic-settings>=2.1.0",
-    "python-dotenv>=1.0.0",
+    "fastapi==0.116.2",
+    "pydantic-settings>=2.11.0",
+    "uvicorn[standard]>=0.38.0",
+    "python-multipart>=0.0.6",
+    "sentence-transformers==5.1.0",
+    "cachetools==6.2.0",
+    "loguru==0.7.3",
+    "pillow>=10.4.0",
+    "requests>=2.32.0",
+    "httpx>=0.28.0",
+    "numpy<2.2.6",
+    "scipy==1.16.1",
+    "scikit-learn==1.7.2",
+    "huggingface-hub>=0.34.0",
+    "transformers>=4.56.0",
+    "tqdm>=4.67.0",
+
+    # PyTorch - 플랫폼별로 자동 선택
+    "torch==2.7.0; sys_platform == 'darwin'",
+    "torchvision>=0.22,<1; sys_platform == 'darwin'",
+    "torchaudio>=2.7,<3; sys_platform == 'darwin'",
+    "torch==2.7.0; sys_platform != 'darwin'",
+    "torchvision>=0.22,<1; sys_platform != 'darwin'",
+    "torchaudio>=2.7,<3; sys_platform != 'darwin'",
+]
+
+[project.optional-dependencies]
+cuda = [
+    "torch==2.7.0",
+    "torchvision>=0.22,<1",
+    "torchaudio>=2.7,<3",
 ]
 
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
 
-[tool.uv]
-dev-dependencies = []
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
 
-[tool.ruff]
-line-length = 100
-target-version = "py39"
+[[tool.uv.index]]
+name = "pytorch-cu126"
+url = "https://download.pytorch.org/whl/cu126"
+explicit = true
 
-[tool.ruff.lint]
-select = ["E", "F", "I", "N", "W"]
-ignore = ["E501"]
-
+[tool.uv.sources]
+#torch = [{ index = "pytorch-cu126" }]
+#torchvision = [{ index = "pytorch-cu126" }]
+#torchaudio = [{ index = "pytorch-cu126" }]

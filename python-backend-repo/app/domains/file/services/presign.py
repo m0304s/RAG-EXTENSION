@@ -12,19 +12,35 @@ from minio.error import S3Error
 
 from app.core.config.settings import settings
 from urllib.parse import urlparse
+import logging
 from app.domains.collection.models.collection import Collection
 from app.domains.file.repositories.file_repository import FileRepository
 from app.core.utils.uuid_utils import _get_offer_no_by_user
 
+logger = logging.getLogger(__name__)
 
-def _get_minio_client_for_base(base_url: str) -> Minio:
+
+def _get_minio_client_for_base(base_url: str, use_internal_endpoint: bool = False) -> Minio:
+    """
+    MinIO 클라이언트 생성
+    """
     parsed = urlparse(base_url)
+    
+    if use_internal_endpoint:
+        endpoint = settings.minio_endpoint
+        secure = settings.minio_use_ssl
+    else:
+        endpoint = parsed.netloc
+        secure = (parsed.scheme == "https")
+    
+    region = settings.minio_region if settings.minio_region else "us-east-1"
+
     return Minio(
-        endpoint=parsed.netloc,
+        endpoint=endpoint,
         access_key=settings.minio_access_key,
         secret_key=settings.minio_secret_key,
-        secure=(parsed.scheme == "https"),
-        region=settings.minio_region if settings.minio_region else None,
+        secure=secure,
+        region=region,
     )
 
 
@@ -48,10 +64,16 @@ async def get_presigned_url(
     if content_type:
         headers["response-content-type"] = content_type
 
-    # Choose signing host: prefer public endpoint to avoid host-rewrite issues
-    sign_base = settings.minio_public_endpoint_url or settings.minio_endpoint_url
-    client = _get_minio_client_for_base(sign_base)
+    # 공개 URL 정의
+    public_url = settings.minio_api_public_url or "https://storage-ragextension.apik.co.kr"
+
     try:
+        logger.debug(f"Creating MinIO client for SIGNING with public endpoint: {public_url}")
+        
+        client = _get_minio_client_for_base(public_url, use_internal_endpoint=False)
+        
+        logger.debug(f"Generating presigned URL for bucket={bucket}, object={object_name}")
+        
         url = client.presigned_get_object(
             bucket_name=bucket,
             object_name=object_name,
@@ -59,12 +81,17 @@ async def get_presigned_url(
             response_headers=headers or None,
             version_id=version_id,
         )
+        
+        logger.debug(f"Generated public presigned URL: {url[:100]}...")
+        
         return url
+        
     except S3Error as e:
+        logger.error(f"MinIO S3Error: {e.code} - {str(e)}")
         raise HTTPException(status_code=502, detail=f"MinIO presign error: {e.code}")
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"MinIO presign error: {e}")
-
+        logger.exception(f"MinIO presign error: {type(e).__name__}: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"MinIO presign error: {str(e)}")
 
 async def ensure_file_access_allowed(
     session: AsyncSession,
@@ -111,7 +138,7 @@ async def generate_presigned_url_with_auth(
     role: str,
     user_uuid: str,
     days: int = 7,
-    inline: bool = False,
+    inline: bool = True,
     content_type: str | None = None,
     version_id: str | None = None,
 ) -> str:

@@ -35,9 +35,14 @@ async def call_ingest(user_role: str, user_uuid: str, batch_meta: UploadBatchMet
     # 내부 Container 이름으로 호출
     url = settings.ingest_process_url_resolved
     print("Ingest URL:", url)
-    timeout = httpx.Timeout(20.0, connect=5.0)
+    # Ingest 서비스는 파일 처리 작업이므로 더 긴 타임아웃 필요
+    timeout = httpx.Timeout(300.0, connect=10.0, read=300.0)  # 5분 타임아웃
     try:
-        async with httpx.AsyncClient(timeout=timeout) as client:
+        async with httpx.AsyncClient(
+            timeout=timeout,
+            http2=False,  # HTTP/2 비활성화 (HTTP/1.1만 사용)
+            limits=httpx.Limits(max_keepalive_connections=5, max_connections=10)
+        ) as client:
             headers = {
                 "x-user-role": str(user_role),
                 "x-user-uuid": str(user_uuid),
@@ -45,7 +50,7 @@ async def call_ingest(user_role: str, user_uuid: str, batch_meta: UploadBatchMet
             resp = await client.post(url, json=payload, headers=headers)
             resp.raise_for_status()
             logger.info("Ingest call success: status=%s", resp.status_code)
-    except httpx.ReadTimeout as e:
+    except (httpx.ReadTimeout, httpx.ConnectTimeout) as e:
         # 타임아웃은 클라이언트 기준 오류이므로, 진행률을 FAILED 로 마크하지 않는다.
         logger.exception("Ingest call timed out: %s", e)
     except Exception as e:
@@ -55,7 +60,10 @@ async def call_ingest(user_role: str, user_uuid: str, batch_meta: UploadBatchMet
         try:
             progress_url = f"{settings.ingest_base_url.rstrip('/')}/ingest/progress"
             now_ms = int(time.time() * 1000)
-            async with httpx.AsyncClient(timeout=5.0) as client:
+            async with httpx.AsyncClient(
+                timeout=5.0,
+                http2=False  # HTTP/2 비활성화
+            ) as client:
                 for f in batch_meta.files:
                     body: dict[str, Any] = {
                         "userId": str(user_uuid),

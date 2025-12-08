@@ -230,34 +230,15 @@ async def embedding_process(
                 except Exception:
                     pass
 
-            # 실패 시 기존 전략으로 폴백 (progress 콜백 주입)
-            strategy_params = dict(parameters) if isinstance(parameters, dict) else {}
-            if progress_client:
-                # 동기 embed()에서 사용할 진행률 콜백
-                def _embedding_progress_cb(processed: int, total: Optional[int] = None) -> None:
-                    try:
-                        loop = asyncio.get_running_loop()
-                        loop.create_task(
-                            progress_client.embedding_advance(
-                                processed=processed,
-                                total=total if total is not None else total_chunks,
-                            )
-                        )
-                    except Exception:
-                        # 진행률 전송 실패는 무시
-                        pass
-
-                strategy_params["progress_cb"] = _embedding_progress_cb
-
-            strategy = get_strategy(strategy_name, strategy_params)
-            result = strategy.embed(chunks)
-            if isinstance(result, dict):
-                if "embeddings" in result:
-                    vectors = result["embeddings"]
-                if "chunks" in result:
-                    embedded_chunks = result["chunks"]
-            elif isinstance(result, list):
-                vectors = result
+            # 외부 API 실패 시 에러 반환 (폴백 제거)
+            error_response = ErrorResponse(
+                status=500,
+                code="EMBEDDING_ERROR",
+                message=f"External embedding service failed: {str(e)}",
+                isSuccess=False,
+                result={}
+            )
+            raise HTTPException(status_code=500, detail=error_response.dict())
 
         # EMBEDDING 단계 완료
         if progress_client:
